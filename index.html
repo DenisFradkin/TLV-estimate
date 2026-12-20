@@ -712,7 +712,7 @@ const AREA_FIELDS = [
   { key: 'balconies', label: 'שטח חצרות ומרפסות קונזולית (מ"ר)' },
   { key: 'sportsHall', label: 'שטח אולם ספורט (מ"ר) – כשרלוונטי' },
   { key: 'development', label: 'שטח פיתוח (מ"ר)' },
-  { key: 'permit', label: 'שטח לפי היתר בנייה (מ"ר) – כשקיים', permit: true },
+  { key: 'permit', label: 'שטח לפי היתר בנייה (מ"ר) – במידה וקיים', permit: true },
 ];
 
 /* מחירון ברירת מחדל – לפי תבנית רמה 2 (מדד 04/2026) */
@@ -1160,6 +1160,7 @@ function calcAll(project, v, settings) {
   approval.unitBasicPermit = summary.permit && l1Apr.unitBasic != null ? l1Apr.basicNet / summary.permit : null;
   approval.area = summary.permit || summary.area;
   approval.sqm = approval.area ? apr.price / approval.area : null;
+  approval.costSqm = approval.area ? apr.direct / approval.area : null;
   approval.sqmVat = approval.area ? apr.priceVat / approval.area : null;
   return { P, pm, bench, apr, approval, rows, l1, summary, checks };
 }
@@ -1692,7 +1693,7 @@ const Exporter = (() => {
     /* רמה 2 */
     const w2 = sheet(wb, 'רמה 2 - השוואה', [6, 42, 10, 12, 15, 15, 9, 15, 9, 1.5, 14, 9, 12, 14, 15, 36]);
     title(w2, 'בדיקת אומדן – רמה 2 (השוואה למחירון)', sub, 16);
-    header(w2, 4, ["מס'", 'פירוט', 'כמות', "מחיר ליח' / %", 'סה"כ ללא מע"מ', 'כולל מע"מ', '% מה-PRICE', 'מחירון ללא מע"מ', '% מחירון', '', 'הפרש ₪', 'הפרש %', 'סטטוס', 'החלטת בודק', 'סכום מאושר ללא מע"מ', 'נימוק / הערות']);
+    header(w2, 4, ["מס'", 'פירוט', 'כמות', "מחיר ליח' / %", 'סה"כ ללא מע"מ', 'כולל מע"מ', '% מה-PRICE', 'מחירון ללא מע"מ', '% מחירון', '', 'הפרש ₪', 'הפרש %', 'סטטוס', 'החלטת בודק', 'סכום מתוקן ללא מע"מ', 'נימוק / הערות']);
     let n = 0, last = null;
     const sub2 = (k, l) => row(w2, ['', l, '', '', c.pm[k], (c.pm.vat && c.pm.vat[k] != null ? c.pm.vat[k] : c.pm[k] * (1 + S.vat)), c.pm.price ? c.pm[k] / c.pm.price : null, c.bench[k], c.bench.price ? c.bench[k] / c.bench.price : null, '', c.pm[k] - c.bench[k], c.bench[k] ? (c.pm[k] - c.bench[k]) / c.bench[k] : null, '', '', c.apr[k], ''], [null, null, null, null, NUM, NUM, PCT, NUM, PCT, null, NUM, PCT, null, null, NUM], { bold: true, fill: LIGHT });
     const after = { comm: [['building', 'סה"כ פרק בניה']], devMisc: [['dev', 'סה"כ פרק פיתוח']], addMisc: [['add', 'סה"כ פרק תוספות וחריגים'], ['direct', 'סה"כ עלויות בניה ישירות (COST)']], commission: [['overhead', 'סה"כ תקורות/העמסות'], ['setup', 'סה"כ עלות הקמה']] };
@@ -1720,8 +1721,8 @@ const Exporter = (() => {
     for (let i = 4; i <= w2.lastRow.number; i++) w2.getCell(i, 10).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NAVY } };
     w2.addRow([]);
     if (c.approval.any) {
-      row(w2, ['', 'סה"כ מאושר ללא מע"מ', '', '', c.apr.price], [null, null, null, null, NUM], { bold: true });
-      row(w2, ['', 'סה"כ מאושר כולל מע"מ', '', '', c.apr.priceVat], [null, null, null, null, NUM], { bold: true });
+      row(w2, ['', 'סה"כ מתוקן ללא מע"מ', '', '', c.apr.price], [null, null, null, null, NUM], { bold: true });
+      row(w2, ['', 'סה"כ מתוקן כולל מע"מ', '', '', c.apr.priceVat], [null, null, null, null, NUM], { bold: true });
       row(w2, ['', 'הפחתה מהאומדן ללא מע"מ', '', '', c.approval.cut, c.approval.cutPct], [null, null, null, null, NUM, PCT], { bold: true });
       row(w2, ['', 'סעיפים שנבדקו', '', '', `${c.approval.decided} / ${c.approval.total}`], null);
       w2.addRow([]);
@@ -1764,7 +1765,7 @@ const Exporter = (() => {
     if (L.length) {
       const wr = sheet(wb, 'סעיפים שלא אושרו', [46, 16, 16, 16, 16, 60]);
       title(wr, 'סעיפים שלא אושרו / אושרו בתיקון', sub, 6);
-      header(wr, 4, ['סעיף', 'אומדן ללא מע"מ', 'מאושר ללא מע"מ', 'הפחתה', 'החלטה', 'נימוק']);
+      header(wr, 4, ['סעיף', 'אומדן ללא מע"מ', 'מתוקן ללא מע"מ', 'הפחתה', 'החלטה', 'נימוק']);
       L.forEach(x => { const r = row(wr, [x.label, x.pm, x.apr, x.pm - x.apr, x.dec, x.note || ''], [null, NUM, NUM, NUM]); r.getCell(4).font = { bold: true, color: { argb: RED } }; if (x.sub) r.eachCell({ includeEmpty: true }, cc => cc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF7F5EF' } }); });
       row(wr, ['סה"כ הפחתה (כולל השפעה על סעיפים באחוזים)', c.pm.price, c.apr.price, c.approval.cut, '', ''], [null, NUM, NUM, NUM], { bold: true, fill: GRAY });
     }
@@ -2157,7 +2158,7 @@ function renderHome() {
       <td class="num" data-label="סה&quot;כ אומדן ₪">${c ? fmtNum(c.pm.price) : ''}</td>
       <td class="num" data-label="סה&quot;כ מחירון ₪">${c ? fmtNum(c.bench.price) : ''}</td>
       <td class="num" data-label="סטייה">${x.dev != null ? `<span class="pill ${cls(x.dev)}">${sign(x.dev)}</span>` : ''}</td>
-      <td class="num" data-label="סה&quot;כ מאושר ₪">${c && c.approval.any ? `${fmtNum(c.apr.price)}${c.approval.cut > 0.5 ? `<div class="small red-t">−${fmtPct(c.approval.cutPct)}</div>` : ''}${c.approval.pending ? `<div class="small muted">${c.approval.pending} לבירור</div>` : ''}` : ''}</td>
+      <td class="num" data-label="סה&quot;כ מתוקן ₪">${c && c.approval.any ? `${fmtNum(c.apr.price)}${c.approval.cut > 0.5 ? `<div class="small red-t">−${fmtPct(c.approval.cutPct)}</div>` : ''}${c.approval.pending ? `<div class="small muted">${c.approval.pending} לבירור</div>` : ''}` : ''}</td>
       <td class="num" data-label="₪ למ&quot;ר">${x.sqm ? fmtNum(x.sqm) + (x.byPermit ? ' <span class="tag" title="לפי שטח היתר">היתר</span>' : '') : ''}</td>
       <td data-label="חריגות">${c ? `<span class="pill ${x.reds.length ? 'red' : 'ok'}">${x.reds.length}</span>` : ''}</td>
       <td data-label="סטטוס">${v ? `<span class="status s-${STATUSES.indexOf(v.status)}">${esc(v.status)}</span>` : ''}</td>
@@ -2195,7 +2196,7 @@ function renderHome() {
       </div>
       <h2 class="sec-title">כל הפרויקטים${filtered ? ` <small class="muted">(${list.length} מתוך ${all.length})</small>` : ''}</h2>
       <div class="card flush"><table class="grid home-table">
-        <thead><tr><th>פרויקט</th><th>סוג מבנה</th><th>מנהל פרויקט</th><th>גרסה אחרונה</th><th class="num">סה"כ אומדן ₪</th><th class="num">סה"כ מחירון ₪</th><th class="num">סטייה</th><th class="num">סה"כ מאושר ₪</th><th class="num">₪ למ"ר (ללא מע"מ)</th><th>חריגות</th><th>סטטוס</th></tr></thead>
+        <thead><tr><th>פרויקט</th><th>סוג מבנה</th><th>מנהל פרויקט</th><th>גרסה אחרונה</th><th class="num">סה"כ אומדן ₪</th><th class="num">סה"כ מחירון ₪</th><th class="num">סטייה</th><th class="num">סה"כ מתוקן ₪</th><th class="num">₪ למ"ר (ללא מע"מ)</th><th>חריגות</th><th>סטטוס</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="11" class="muted">אין פרויקטים שמתאימים לסינון</td></tr>'}</tbody></table></div>` : `
       <div class="empty card">
         <h2>עוד אין פרויקטים</h2>
@@ -2276,7 +2277,7 @@ function renderProject(p, vid) {
     const cls = d => d == null ? '' : d > S.yellowPct ? 'red' : d > 0 ? 'warn' : 'ok';
     const sign = d => d == null ? '' : (d > 0 ? '+' : '') + fmtPct(d);
     const AP = v.level === 2 && c.approval.any, ap = c.approval;
-    const aLine = (val, unit, base, extra) => AP ? `<div class="apr-line"><span>✓ מאושר</span><b>${val != null ? fmtNum(val) + ' ₪' : '—'}</b>${extra || ''}${base != null && val != null && Math.abs(base - val) > 0.5 ? `<i>${base > val ? '−' : '+'}${fmtNum(Math.abs(base - val))} ₪${unit || ''}</i>` : ''}</div>` : '';
+    const aLine = (val, unit, base, extra) => AP ? `<div class="apr-line"><span>✓ מתוקן</span><b>${val != null ? fmtNum(val) + ' ₪' : '—'}</b>${extra || ''}${base != null && val != null && Math.abs(base - val) > 0.5 ? `<i>${base > val ? '−' : '+'}${fmtNum(Math.abs(base - val))} ₪${unit || ''}</i>` : ''}</div>` : '';
     const tabs = [['l2', v.level === 2 ? 'רמה 2 – פירוט והשוואה' : 'נתוני רמה 1 והשוואה'], ['l1', 'רמה 1 – סיכום'], ['sum', 'ריכוז עלות למ"ר'], ['checks', `בדיקות והערות ${reds + warns ? `<span class="pill ${reds ? 'red' : 'warn'}">${reds + warns}</span>` : ''}`], ['cmp', 'השוואת גרסאות'], ['src', 'מקור הנתונים']];
     body = `
       <div class="vhead">
@@ -2297,11 +2298,11 @@ function renderProject(p, vid) {
       <div class="kpis ${v.level === 2 && c.approval.any ? 'k5' : ''}">
         ${PM_ ? `<div class="kpi permit"><span>סה"כ פרויקט כולל מע"מ</span><b>${fmtNum(c.pm.priceVat)} ₪</b><small class="kpi-sub">PRICE למ"ר לפי היתר: <strong>${fmtNum(c.summary.pmPermit.priceVat)} ₪</strong> כולל מע"מ · ${fmtNum(c.summary.pmPermit.allPrice)} ₪ ללא מע"מ</small><small class="kpi-area">שטח לפי היתר: <strong>${fmtNum(PM_)} מ"ר</strong></small><small>לפי שטח ראשוני (${fmtNum(c.summary.area)} מ"ר): ${c.summary.area ? fmtNum(c.pm.priceVat / c.summary.area) : '—'} ₪ כולל מע"מ</small>${aLine(c.apr.priceVat, '', c.pm.priceVat, `<small>${fmtNum(ap.sqmVat)} ₪ למ"ר לפי היתר כולל מע"מ</small>`)}<em class="${cls(dev)}">${sign(dev)}</em></div>`
         : `<div class="kpi"><span>סה"כ פרויקט כולל מע"מ</span><b>${fmtNum(c.pm.priceVat)} ₪</b><small class="kpi-sub">PRICE למ"ר: <strong>${c.summary.area ? fmtNum(c.pm.priceVat / c.summary.area) : '—'} ₪</strong> כולל מע"מ · ${c.summary.area ? fmtNum(c.pm.price / c.summary.area) : '—'} ₪ ללא מע"מ</small><small>מחירון: ${fmtNum(c.bench.priceVat)} ₪ · ${c.summary.area ? fmtNum(c.bench.priceVat / c.summary.area) : '—'} ₪ למ"ר כולל מע"מ</small>${aLine(c.apr.priceVat, '', c.pm.priceVat, `<small>${fmtNum(ap.sqmVat)} ₪ למ"ר כולל מע"מ</small>`)}<em class="${cls(dev)}">${sign(dev)}</em></div>`}
-        ${PM_ ? `<div class="kpi permit"><span>עלות למ"ר בינוי + פיתוח לפי היתר (ללא מע"מ)</span><b>${fmtNum(c.summary.pmPermit.allPrice)} ₪</b><small>מחירון: ${fmtNum(c.summary.benchPermit.allPrice)} ₪ · ${fmtNum(PM_)} מ"ר לפי היתר</small><small>לפי שטח ראשוני: ${c.summary.pm ? fmtNum(c.summary.pm.allPrice) : '—'} ₪ (${fmtNum(c.summary.area)} מ"ר)</small>${aLine(ap.sqm, ' למ"ר', c.summary.pmPermit.allPrice)}<em class="${cls(dev)}">${sign(dev)}</em></div>`
-        : `<div class="kpi"><span>עלות למ"ר בינוי + פיתוח (ללא מע"מ)</span><b>${c.summary.pm ? fmtNum(c.summary.pm.allPrice) : '—'} ₪</b><small>מחירון: ${c.summary.bench ? fmtNum(c.summary.bench.allPrice) : '—'} ₪ · ${fmtNum(c.summary.area)} מ"ר</small>${aLine(ap.sqm, ' למ"ר', c.summary.pm ? c.summary.pm.allPrice : null)}<em class="${cls(sqmDev)}">${sign(sqmDev)}</em></div>`}
-        <div class="kpi ${PM_ ? 'permit' : ''}"><span>עלות מ"ר בסיסי ${PM_ ? 'לפי היתר' : 'נגזרת (רמה 1'}, ללא מע"מ${PM_ ? '' : ')'}</span><b>${basicMain != null ? fmtNum(basicMain) : '—'} ₪</b><small>מחירון: ${fmtNum(c.P.basic)} ₪${PM_ ? ` · ${fmtNum(PM_)} מ"ר לפי היתר` : ` · שטח משוקלל ${fmtNum(c.l1.weighted)} מ"ר`}</small>${PM_ ? `<small>לפי שטח משוקלל (${fmtNum(c.l1.weighted)} מ"ר): ${c.l1.unitBasic != null ? fmtNum(c.l1.unitBasic) : '—'} ₪</small>` : ''}${aLine(PM_ ? ap.unitBasicPermit : ap.unitBasic, ' למ"ר', basicMain, (PM_ ? ap.unitBasicPermit : ap.unitBasic) != null ? `<small>מול מחירון ${fmtNum(c.P.basic)} ₪: ${sign(((PM_ ? ap.unitBasicPermit : ap.unitBasic) - c.P.basic) / c.P.basic)}</small>` : '')}<em class="${cls(bDev)}">${sign(bDev)}</em></div>
+        ${PM_ ? `<div class="kpi permit"><span>עלות COST למ"ר לפי היתר (ללא בנ"מ, ללא מע"מ)</span><b>${fmtNum(c.summary.pmPermit.allCost)} ₪</b><small>לפי שטח ראשוני: ${c.summary.pm ? fmtNum(c.summary.pm.allCost) : '—'} ₪ (${fmtNum(c.summary.area)} מ"ר)</small>${aLine(ap.costSqm, ' למ"ר', c.summary.pmPermit.allCost)}<em class="${cls(dev)}">${sign(dev)}</em></div>`
+        : `<div class="kpi"><span>עלות COST למ"ר (ללא בנ"מ, ללא מע"מ)</span><b>${c.summary.pm ? fmtNum(c.summary.pm.allCost) : '—'} ₪</b>${aLine(ap.costSqm, ' למ"ר', c.summary.pm ? c.summary.pm.allCost : null)}<em class="${cls(sqmDev)}">${sign(sqmDev)}</em></div>`}
+        <div class="kpi ${PM_ ? 'permit' : ''}"><span>עלות מ"ר בסיסי ${PM_ ? 'לפי היתר' : 'נגזרת'} – COST ללא בנ"מ וללא פיתוח (ללא מע"מ)</span><b>${basicMain != null ? fmtNum(basicMain) : '—'} ₪</b><small>מחירון: ${fmtNum(c.P.basic)} ₪${PM_ ? ` · ${fmtNum(PM_)} מ"ר לפי היתר` : ` · שטח משוקלל ${fmtNum(c.l1.weighted)} מ"ר`}</small>${PM_ ? `<small>לפי שטח משוקלל (${fmtNum(c.l1.weighted)} מ"ר): ${c.l1.unitBasic != null ? fmtNum(c.l1.unitBasic) : '—'} ₪</small>` : ''}${aLine(PM_ ? ap.unitBasicPermit : ap.unitBasic, ' למ"ר', basicMain, (PM_ ? ap.unitBasicPermit : ap.unitBasic) != null ? `<small>מול מחירון ${fmtNum(c.P.basic)} ₪: ${sign(((PM_ ? ap.unitBasicPermit : ap.unitBasic) - c.P.basic) / c.P.basic)}</small>` : '')}<em class="${cls(bDev)}">${sign(bDev)}</em></div>
         <div class="kpi"><span>ממצאי בדיקה</span><b><span class="nw"><span class="dot red"></span>${reds} חריגות</span> <span class="nw"><span class="dot warn"></span>${warns} הערות</span></b><small>סוג מבנה: ${esc(typeName(p.buildingTypeId))}</small></div>
-        ${v.level === 2 && c.approval.any ? `<div class="kpi apr-kpi"><span>סה"כ מאושר כולל מע"מ</span><b>${fmtNum(c.apr.priceVat)} ₪</b><small class="kpi-sub">למ"ר${PM_ ? ' לפי היתר' : ''}: <strong>${fmtNum(c.approval.sqm)} ₪</strong> ללא מע"מ</small><small>הפחתה: ${fmtNum(c.approval.cut)} ₪ (${fmtPct(c.approval.cutPct || 0)}) ללא מע"מ</small><em class="${c.approval.complete ? 'ok' : 'warn'}">${c.approval.decided}/${c.approval.total}</em></div>` : ''}
+        ${v.level === 2 && c.approval.any ? `<div class="kpi apr-kpi"><span>סה"כ מתוקן כולל מע"מ</span><b>${fmtNum(c.apr.priceVat)} ₪</b><small class="kpi-sub">למ"ר${PM_ ? ' לפי היתר' : ''}: <strong>${fmtNum(c.approval.sqm)} ₪</strong> ללא מע"מ</small><small>הפחתה: ${fmtNum(c.approval.cut)} ₪ (${fmtPct(c.approval.cutPct || 0)}) ללא מע"מ</small><em class="${c.approval.complete ? 'ok' : 'warn'}">${c.approval.decided}/${c.approval.total}</em></div>` : ''}
       </div>
       <div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${state.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="card flush" id="tabBody">${renderTab(p, v, c, S)}</div>`;
@@ -2594,10 +2595,10 @@ const SUBTOTAL_AFTER = { comm: ['building', 'סה"כ פרק בניה'], devMisc:
 /* ---------- החלטות בודק ---------- */
 function decButtons(k, dec, auto) {
   const b = (s, sym, t) => `<button class="db db-${s} ${dec === s || (s === 'part' && dec === 'partial') ? 'on' : ''}" data-dec="${k}" data-s="${s}" title="${t}">${sym}</button>`;
-  return `<div class="decs">${b('ok', '✓', 'מאושר')}${b('no', '✗', 'לא מאושר – הסכום מתאפס')}${b('part', '≈', 'מאושר בתיקון – הקלד סכום מאושר')}</div>${auto ? '<small class="dec-lbl auto">אוטומטי</small>' : `<small class="dec-lbl">${dec ? DEC_LABEL[dec] : 'לבירור'}</small>`}`;
+  return `<div class="decs">${b('ok', '✓', 'מאושר')}${b('no', '✗', 'לא מאושר – הסכום מתאפס')}${b('part', '≈', 'מאושר בתיקון – הקלד סכום מתוקן')}</div>${auto ? '<small class="dec-lbl auto">אוטומטי</small>' : `<small class="dec-lbl">${dec ? DEC_LABEL[dec] : 'לבירור'}</small>`}`;
 }
 function aprCell(k, dec, apr, pmV, auto) {
-  if (dec === 'part') return cellInput(`approval.${k}.amt`, apr, { cls: 'apr-in', title: 'סכום מאושר ללא מע"מ' });
+  if (dec === 'part') return cellInput(`approval.${k}.amt`, apr, { cls: 'apr-in', title: 'סכום מתוקן ללא מע"מ' });
   if (pmV == null && apr == null) return '';
   const cut = pmV != null && apr != null ? pmV - apr : 0;
   return `${fmtNum(apr)}${Math.abs(cut) > 0.5 ? `<small class="cut-amt">−${fmtNum(cut)}</small>` : ''}`;
@@ -2606,7 +2607,7 @@ function approvalBar(c) {
   const a = c.approval, pct = a.total ? Math.round(a.decided / a.total * 100) : 0;
   return `<div class="apr-bar">
     <div class="apr-prog"><span>נבדקו <b>${a.decided}</b> מתוך <b>${a.total}</b> סעיפים${a.pending ? ` · <span class="warn-t">${a.pending} לבירור</span>` : a.total ? ' · <span class="ok-t">הבדיקה הושלמה</span>' : ''}</span><div class="pbar"><i style="width:${pct}%"></i></div></div>
-    <div class="apr-sum"><span>סה"כ מאושר ללא מע"מ</span><b>${fmtNum(c.apr.price)} ₪</b><small>${fmtNum(c.apr.priceVat)} ₪ כולל מע"מ</small></div>
+    <div class="apr-sum"><span>סה"כ מתוקן ללא מע"מ</span><b>${fmtNum(c.apr.price)} ₪</b><small>${fmtNum(c.apr.priceVat)} ₪ כולל מע"מ</small></div>
     <div class="apr-sum"><span>הפחתה מהאומדן</span><b class="${a.cut > 0.5 ? 'red-t' : ''}">${fmtNum(a.cut)} ₪</b><small>${a.cutPct ? fmtPct(a.cutPct) : '0%'} · ${fmtNum(a.cutVat)} ₪ כולל מע"מ</small></div>
     <div class="apr-act"><button class="btn" id="aprGreen" title="מאשר את כל הסעיפים שבטווח המחירון (נקודה ירוקה) ושטרם הוחלט עליהם">✓ אשר את כל הסעיפים הירוקים</button>${a.any ? '<button class="btn ghost danger" id="aprClear">נקה החלטות</button>' : ''}</div>
   </div>`;
@@ -2689,9 +2690,9 @@ function renderL2Tab(v, c, S) {
     <div class="table-wrap"><table class="grid l2">
       <thead>
         <tr class="grp"><th colspan="7">אומדן מנהל הפרויקט</th><th class="bsep"></th><th colspan="2">מחירון (${esc(S.priceIndex)})</th><th class="bsep"></th><th colspan="3">השוואה</th><th class="bsep"></th><th colspan="3" class="grp-dec">החלטת בודק</th></tr>
-        <tr><th>#</th><th>פירוט</th><th class="num">כמות</th><th class="num">מחיר ליח' / %</th><th class="num">סה"כ ללא מע"מ</th><th class="num">כולל מע"מ</th><th class="num">% מה-PRICE</th><th class="bsep"></th><th class="num">סה"כ מחירון</th><th class="num">%</th><th class="bsep"></th><th class="num">הפרש ₪</th><th class="num">הפרש %</th><th></th><th class="bsep"></th><th>החלטה</th><th class="num">סכום מאושר ללא מע"מ</th><th>נימוק / הערות</th></tr>
+        <tr><th>#</th><th>פירוט</th><th class="num">כמות</th><th class="num">מחיר ליח' / %</th><th class="num">סה"כ ללא מע"מ</th><th class="num">כולל מע"מ</th><th class="num">% מה-PRICE</th><th class="bsep"></th><th class="num">סה"כ מחירון</th><th class="num">%</th><th class="bsep"></th><th class="num">הפרש ₪</th><th class="num">הפרש %</th><th></th><th class="bsep"></th><th>החלטה</th><th class="num">סכום מתוקן ללא מע"מ</th><th>נימוק / הערות</th></tr>
       </thead><tbody>${body}</tbody></table></div>
-    <p class="legend muted small"><span class="dot ok"></span> ללא חריגה <span class="dot warn"></span> חריגה עד ${fmtPct(S.yellowPct)} <span class="dot red"></span> חריגה מעל ${fmtPct(S.yellowPct)} <span class="dot same"></span> סעיף קומפלט – מחירון = אומדן (אפשר להזין ערך מחירון ידנית) · <span class="changed-sample">ערך מסומן</span> = שונה מהמקור של מנהל הפרויקט · שדה אפור = מחושב אוטומטית<br>החלטה: ✓ מאושר · ✗ לא מאושר (הסכום מתאפס) · ≈ מאושר בתיקון (מקלידים את הסכום המאושר) · ללא בחירה = לבירור. סעיפים באחוזים (מחשוב, תכנון, עמלה, בנ"מ) מחושבים אוטומטית לפי הבסיס המאושר.</p>`;
+    <p class="legend muted small"><span class="dot ok"></span> ללא חריגה <span class="dot warn"></span> חריגה עד ${fmtPct(S.yellowPct)} <span class="dot red"></span> חריגה מעל ${fmtPct(S.yellowPct)} <span class="dot same"></span> סעיף קומפלט – מחירון = אומדן (אפשר להזין ערך מחירון ידנית) · <span class="changed-sample">ערך מסומן</span> = שונה מהמקור של מנהל הפרויקט · שדה אפור = מחושב אוטומטית<br>החלטה: ✓ מאושר · ✗ לא מאושר (הסכום מתאפס) · ≈ מאושר בתיקון (מקלידים את הסכום המתוקן) · ללא בחירה = לבירור. סעיפים באחוזים (מחשוב, תכנון, עמלה, בנ"מ) מחושבים אוטומטית לפי הבסיס המתוקן.</p>`;
 }
 
 function renderL1Inputs(v, c, S) {
@@ -2932,12 +2933,12 @@ function renderPrint(p, vid) {
       <div><span>מ"ר בסיסי נגזר ללא מע"מ (אומדן / מחירון)</span><b>${c.l1.unitBasic != null ? fmtNum(c.l1.unitBasic) : '—'} / ${fmtNum(c.P.basic)} ₪</b></div>
       <div><span>שטח בניה / משוקלל / פיתוח</span><b>${fmtNum(c.summary.area)} / ${fmtNum(c.l1.weighted)} / ${fmtNum(c.summary.devA)} מ"ר</b></div>
     </section>
-    ${c.approval.any ? `<section class="r-kpis r-apr"><div><span>סה"כ מאושר ללא מע"מ</span><b>${fmtNum(c.apr.price)} ₪</b></div><div><span>סה"כ מאושר כולל מע"מ</span><b>${fmtNum(c.apr.priceVat)} ₪</b></div><div><span>הפחתה מהאומדן (ללא מע"מ)</span><b class="${c.approval.cut > 0.5 ? 'red-t' : ''}">${fmtNum(c.approval.cut)} ₪ (${fmtPct(c.approval.cutPct || 0)})</b></div><div><span>עלות מאושרת למ"ר${c.summary.permit ? ' לפי היתר' : ''} ללא מע"מ</span><b>${fmtNum(c.approval.sqm)} ₪</b></div><div><span>סעיפים שנבדקו</span><b>${c.approval.decided} / ${c.approval.total}</b></div></section>` : ''}
+    ${c.approval.any ? `<section class="r-kpis r-apr"><div><span>סה"כ מתוקן ללא מע"מ</span><b>${fmtNum(c.apr.price)} ₪</b></div><div><span>סה"כ מתוקן כולל מע"מ</span><b>${fmtNum(c.apr.priceVat)} ₪</b></div><div><span>הפחתה מהאומדן (ללא מע"מ)</span><b class="${c.approval.cut > 0.5 ? 'red-t' : ''}">${fmtNum(c.approval.cut)} ₪ (${fmtPct(c.approval.cutPct || 0)})</b></div><div><span>עלות מתוקנת למ"ר${c.summary.permit ? ' לפי היתר' : ''} ללא מע"מ</span><b>${fmtNum(c.approval.sqm)} ₪</b></div><div><span>סעיפים שנבדקו</span><b>${c.approval.decided} / ${c.approval.total}</b></div></section>` : ''}
     ${v.generalNotes ? `<section><h3>סיכום הבדיקה</h3><p class="pre">${esc(v.generalNotes)}</p></section>` : ''}
     <section><h3>ממצאים (${reds.length} חריגות, ${warns.length} הערות)</h3><ul class="checks">${c.checks.map(x => `<li class="${x.level}"><span class="dot ${x.level}"></span><div>${x.item ? `<b>${esc(ITEM[x.item]?.label || '')}</b> – ` : ''}${esc(x.text)}</div></li>`).join('') || '<li>לא נמצאו חריגות</li>'}</ul></section>
-    ${(() => { const L = rejectedList(v, c); return L.length ? `<section class="r-table"><h3>סעיפים שלא אושרו / אושרו בתיקון</h3><table class="grid"><thead><tr><th>סעיף</th><th class="num">אומדן ₪</th><th class="num">מאושר ₪</th><th class="num">הפחתה ₪</th><th>החלטה</th><th>נימוק</th></tr></thead><tbody>${L.map(x => `<tr class="${x.sub ? 'src-row' : ''}"><td class="${x.sub ? 'desc' : ''}">${esc(x.label)}</td><td class="num">${fmtNum(x.pm)}</td><td class="num">${fmtNum(x.apr)}</td><td class="num red-t">${fmtNum(x.pm - x.apr)}</td><td>${esc(x.dec)}</td><td class="small">${esc(x.note || '')}</td></tr>`).join('')}<tr class="subtotal"><td>סה"כ הפחתה (כולל השפעה על סעיפים באחוזים)</td><td class="num">${fmtNum(c.pm.price)}</td><td class="num">${fmtNum(c.apr.price)}</td><td class="num red-t">${fmtNum(c.approval.cut)}</td><td></td><td></td></tr></tbody></table></section>` : ''; })()}
+    ${(() => { const L = rejectedList(v, c); return L.length ? `<section class="r-table"><h3>סעיפים שלא אושרו / אושרו בתיקון</h3><table class="grid"><thead><tr><th>סעיף</th><th class="num">אומדן ₪</th><th class="num">מתוקן ₪</th><th class="num">הפחתה ₪</th><th>החלטה</th><th>נימוק</th></tr></thead><tbody>${L.map(x => `<tr class="${x.sub ? 'src-row' : ''}"><td class="${x.sub ? 'desc' : ''}">${esc(x.label)}</td><td class="num">${fmtNum(x.pm)}</td><td class="num">${fmtNum(x.apr)}</td><td class="num red-t">${fmtNum(x.pm - x.apr)}</td><td>${esc(x.dec)}</td><td class="small">${esc(x.note || '')}</td></tr>`).join('')}<tr class="subtotal"><td>סה"כ הפחתה (כולל השפעה על סעיפים באחוזים)</td><td class="num">${fmtNum(c.pm.price)}</td><td class="num">${fmtNum(c.apr.price)}</td><td class="num red-t">${fmtNum(c.approval.cut)}</td><td></td><td></td></tr></tbody></table></section>` : ''; })()}
     <section class="r-table"><h3>השוואה למחירון</h3>
-      <table class="grid"><thead><tr><th>סעיף</th><th class="num">כמות</th><th class="num">אומדן ₪</th><th class="num">מחירון ₪</th><th class="num">הפרש ₪</th><th class="num">הפרש %</th><th></th><th>החלטה</th><th class="num">מאושר ₪</th><th>הערות</th></tr></thead><tbody>
+      <table class="grid"><thead><tr><th>סעיף</th><th class="num">כמות</th><th class="num">אומדן ₪</th><th class="num">מחירון ₪</th><th class="num">הפרש ₪</th><th class="num">הפרש %</th><th></th><th>החלטה</th><th class="num">מתוקן ₪</th><th>הערות</th></tr></thead><tbody>
       ${(() => { let out = '', last = null; c.rows.forEach(r => { if (r.hidden || (!r.pm && !r.bench)) return; if (r.ch !== last) { out += `<tr class="chapter"><td colspan="10">${CHAPTERS.find(x => x.id === r.ch).label}</td></tr>`; last = r.ch; } out += `<tr><td>${esc(r.label)}</td><td class="num">${fmtNum(r.qty)}</td><td class="num">${fmtNum(r.pm)}</td><td class="num">${fmtNum(r.bench)}</td><td class="num">${r.status === 'same' ? '' : fmtNum(r.diff)}</td><td class="num">${r.status === 'same' || r.diffPct == null ? '' : (r.diffPct > 0 ? '+' : '') + fmtPct(r.diffPct)}</td><td><span class="dot ${r.status}"></span></td><td class="small">${r.dec ? DEC_LABEL[r.dec] : r.auto ? 'אוטומטי' : 'לבירור'}</td><td class="num ${r.apr < z(r.pm) - 0.5 ? 'red-t' : ''}">${fmtNum(r.apr)}</td><td class="small">${esc((v.reviewNotes || {})[r.key] || '')}</td></tr>`; if (r.sources.length > 1) r.sources.forEach(sr => { out += `<tr class="src-row"><td class="desc">${esc(sr.desc)}</td><td class="num">${fmtNum(sr.qty)}</td><td class="num">${fmtNum(srcTotal(sr))}</td><td></td><td></td><td></td><td></td><td class="small">${sr.dec ? DEC_LABEL[sr.dec] : ''}</td><td class="num">${fmtNum(sr.apr)}</td><td class="small">${esc((v.reviewNotes || {})['s' + sr.idx] || ('שורה ' + sr.src + ' במקור'))}</td></tr>`; }); }); return out; })()}
       ${[['direct', 'סה"כ עלויות ישירות (COST)'], ['overhead', 'סה"כ תקורות'], ['bnm', 'בנ"מ'], ['price', 'סה"כ פרויקט (PRICE) ללא מע"מ']].map(([k, l]) => `<tr class="subtotal"><td>${l}</td><td></td><td class="num">${fmtNum(c.pm[k])}</td><td class="num">${fmtNum(c.bench[k])}</td><td class="num">${fmtNum(c.pm[k] - c.bench[k])}</td><td class="num">${c.bench[k] ? fmtPct((c.pm[k] - c.bench[k]) / c.bench[k]) : ''}</td><td></td><td></td><td class="num">${fmtNum(c.apr[k])}</td><td></td></tr>`).join('')}
       </tbody></table></section>
