@@ -512,6 +512,10 @@ ul.attn li a:hover { filter: brightness(.97); }
 @media (max-width: 720px) { .dash-kpis { grid-template-columns: 1fr 1fr; } .filters select { flex: 1 1 45%; min-width: 0; } .bar-row { grid-template-columns: 38% 1fr 58px; font-size: 13px; } .track .step { min-width: 80px; } }
 @media print { .track { display: none; } }
 
+/* שינוי שיוך שורת מקור */
+.key-sel { font-family: var(--font); font-size: 14px; max-width: 220px; padding: 3px 6px; border: 1px solid #c9b46a; border-radius: 6px; background: #fffdf3; }
+.src-key { white-space: nowrap; } .src-key span { display: block; font-size: 12px; margin-top: 2px; }
+
 /* ===================== החלטות בודק ===================== */
 .kpis.k5 { grid-template-columns: repeat(5, 1fr); }
 @media (max-width: 1180px) { .kpis.k5 { grid-template-columns: repeat(2, 1fr); } }
@@ -760,20 +764,21 @@ function defaultSettings() {
 /* מילון שיוך – הסדר חשוב: ספציפי לפני כללי */
 const KEYWORDS = [
   ['__total', ['PRICE', 'price', 'סהייכ לפני', 'לפני מעיימ', 'סהייכ פרויקט', 'סה"כ לפני מע', 'סה״כ לפני מע', 'סהכ לפני מע', 'סה"כ ללא מע', 'סה"כ פרויקט', 'סה״כ פרויקט', 'סהכ פרויקט', '(price)']],
-  ['__ignore', ['סה"כ', 'סה״כ', 'סהכ', 'סה"כ', 'סהייכ', 'שטח משוקלל', 'האומדן אינו כולל']],
+  ['__ignore', ['סה"כ', 'סה״כ', 'סהכ', 'סה"כ', 'סהייכ', 'שטח משוקלל', 'האומדן אינו כולל', 'עלות מ"ר ביצוע', 'עלות מ"ר פרויקטלי', 'מס ערך מוסף']],
   ['bnm', ['בנ"מ', 'בנ״מ', 'בנמ', 'בלצ"מ', 'בלצ״מ', 'בלצמ', 'בלתי נצפ', 'בלתי צפוי']],
-  ['commission', ['עמלת חברה', 'חברה עירונית', 'עמלה']],
+  ['commission', ['עמלת חברה', 'חברה עירונית', 'עמלה', 'עמלת', 'אחוזות החוף', 'תקורות חברה מנהלת', 'חברה מנהלת']],
   ['control', ['מכון בקרה']],
-  ['water', ['מים וביוב', 'אגרות מים', 'אגרת מים', 'ביוב']],
+  ['water', ['מים וביוב', 'אגרות מים', 'אגרת מים', 'ביוב', 'דמי הקמה']],
   ['otherFees', ['אגרות נוספות', 'חח"י', 'חח״י', 'חחי', 'חברת חשמל', 'אגרות חשמל', 'לאגרות', 'שילוט']],
   ['govFees', ['פיצוי נופי', 'עתיקות', 'אגרות ממשלתיות']],
   ['planning', ['תכנון', 'ניהול', 'פיקוח']],
-  ['demolition', ['הריס']],
+  ['demolition', ['הריס', 'פסולת']],
   ['pilotis', ['מפולש']],
   ['sportsHall', ['אולם ספורט', 'היכל ספורט', 'זירת ספורט', 'אולם התעמלות']],
   ['balconies', ['מרפס', 'קונזול', 'חצרות']],
   ['comm', ['מחשוב', 'תקשורת']],
-  ['trees', ['עצים', 'עצ ']],
+  ['trees', ['עצים', 'גיזום', 'כריתה']],
+  ['devBasic', ['עבודות פיתוח', 'פיתוח חצר']],
   ['yard', ['מתקני חצר', 'מתקני', 'הצלל', 'משחקים']],
   ['roofActive', ['גג פעיל']],
   ['devBasic', ['פיתוח']],
@@ -781,7 +786,7 @@ const KEYWORDS = [
   ['waterReservoir', ['מאגר', 'משאבות']],
   ['infra', ['העתקת תשתיות', 'תשתיות']],
   ['security', ['ביטחון', 'בטחון', 'אבטחה']],
-  ['basic', ['בנייה חדשה', 'בניה חדשה', 'בניי חדשה', 'חדשה', 'משרדים', 'מ"ר ראשוני', 'עלות בסיסי', 'עלות מ"ר', 'בינוי', 'מבנה']],
+  ['basic', ['קומה טיפוסית', 'בנייה חדשה', 'בניה חדשה', 'בניי חדשה', 'חדשה', 'משרדים', 'מ"ר ראשוני', 'עלות בסיסי', 'עלות מ"ר', 'בינוי', 'מבנה']],
   ['addMisc', ['ריבוי', 'תוספת', 'מעלית', 'קירות מסך', 'שונות', 'ממ"ד', 'מטבח', 'אולם מופעים', 'מרכז חוסן', 'הגבהת', 'ביסוס']],
 ];
 
@@ -1532,11 +1537,100 @@ const Importer = (() => {
 
   function rowsFromGrid(grid) {
     const hd = detectHeader(grid);
+    if (hd) {
+      // טבלה שנייה צמודה מצד שמאל באותו עמוד (למשל תקורות לצד עלויות בנייה) – נקראת עם אותן עמודות
+      const mapped = Object.values(hd.cols).filter(x => x != null);
+      const last = Math.max(...mapped), width = Math.max(0, ...grid.map(r => (r || []).length));
+      let s0 = -1;
+      for (let c = last + 1; c < width && c <= last + 3; c++) {
+        const n = grid.slice(hd.headerRow + 1).filter(r => r && r[c] != null && String(r[c]).trim() !== '').length;
+        if (n >= 3) { s0 = c; break; }
+      }
+      if (s0 > 0) {
+        const right = grid.map(r => (r || []).slice(s0));
+        const numRows = right.slice(hd.headerRow + 1).filter(r => parseNum(r[hd.cols.total]) != null).length;
+        if (numRows >= 2) {
+          const a = parseTable(grid.map(r => (r || []).slice(0, s0)), hd);
+          const b = parseTable(right, hd);
+          return { rows: a.concat(b), header: hd };
+        }
+      }
+    }
+    return { rows: parseTable(grid, hd), header: hd };
+  }
+
+  /* שורה שנשברה לכמה שורות במצגת: מספר הסעיף והתיאור בשורה אחת, הכמות/מחיר/סה"כ בשורה אחרת.
+     מאחדים כל שורת מספרים עם שורות הטקסט הסמוכות לה. מופעל רק כשהדפוס הזה מזוהה בטבלה. */
+  function groupSplitRows(grid, hd) {
+    const c = hd.cols, start = hd.headerRow + 1;
+    const txt = v => v == null ? '' : String(v).trim();
+    const width = Math.max(0, ...grid.map(r => (r || []).length));
+    const mapped = new Set(Object.values(c).filter(x => x != null));
+    // עמודת מס' סעיף: מספרים שלמים קטנים בעמודה שלא שויכה
+    let noCol = null;
+    for (let j = 0; j < width && noCol == null; j++) {
+      if (mapped.has(j)) continue;
+      const vals = grid.slice(start).map(r => txt((r || [])[j])).filter(Boolean);
+      const ints = vals.filter(v => /^\d{1,3}$/.test(v));
+      if (ints.length >= 3 && ints.length >= vals.length * 0.7) noCol = j;
+    }
+    const info = grid.map((row, r) => {
+      row = row || [];
+      const desc = normDesc(row[c.desc]);
+      const total = parseNum(row[c.total]) ?? (c.totalVat != null ? parseNum(row[c.totalVat]) : null);
+      const qty = parseNum(row[c.qty]), price = parseNum(row[c.price]);
+      const no = noCol != null && /^\d{1,3}$/.test(txt(row[noCol]));
+      const empty = !row.some(v => txt(v));
+      return { r, desc, no, empty, strong: total != null || (qty != null && price != null) };
+    });
+    const body = info.slice(start).filter(x => !x.empty);
+    const splitHits = body.filter(x => (x.strong && !x.desc) || (!x.strong && x.no && x.desc)).length;
+    if (splitHits < 2) return null;
+    const S = body.filter(x => x.strong).map(x => x.r);
+    if (!S.length) return null;
+    const owner = {};
+    const weakIn = (a, b) => body.filter(x => !x.strong && x.r > a && x.r < b);
+    // לפני שורת המספרים הראשונה
+    weakIn(start - 1, S[0]).forEach(w => { if (w.no || S[0] - w.r === 1) owner[w.r] = S[0]; });
+    for (let k = 0; k < S.length; k++) {
+      const A = S[k], B = S[k + 1];
+      const W = weakIn(A, B == null ? grid.length : B);
+      if (B == null) { W.forEach(w => { if (w.r - A <= 2 && !w.no) owner[w.r] = A; }); break; }
+      const bNoDesc = !info[B].desc;
+      let toB = false;
+      W.forEach(w => {
+        if (w.no && w.desc && !info[B].no) toB = true;         // מס' סעיף = תחילת הסעיף הבא
+        if (/^סה"כ|^סה״כ/.test(w.desc)) toB = true;            // כותרת שורת סיכום שייכת לסכום שמתחתיה
+        if (toB) { owner[w.r] = B; return; }
+        const dA = w.r - A, dB = B - w.r;
+        owner[w.r] = dB < dA ? B : dA < dB ? A : (bNoDesc ? B : A);
+      });
+    }
+    const textCols = [c.desc, c.chapter, c.note].filter(x => x != null);
+    return S.map(sr => {
+      const members = [sr, ...Object.keys(owner).map(Number).filter(r => owner[r] === sr)].sort((a, b) => a - b);
+      const row = (grid[sr] || []).slice();
+      textCols.forEach(j => {
+        const parts = members.map(m => txt((grid[m] || [])[j])).filter(Boolean);
+        row[j] = j === c.chapter ? (txt(row[j]) || parts[0] || null) : (parts.join(' ') || null);
+      });
+      for (let j = 0; j < width; j++) {
+        if (textCols.includes(j) || txt(row[j])) continue;
+        const m = members.find(m => txt((grid[m] || [])[j])); if (m != null) row[j] = grid[m][j];
+      }
+      return { row, src: sr + 1 };
+    });
+  }
+
+  function parseTable(grid, hd) {
     const out = [];
     let chapter = '', pendText = '';
     const start = hd ? hd.headerRow + 1 : 0;
-    for (let r = start; r < grid.length; r++) {
-      const row = grid[r] || [];
+    let list = null;
+    if (hd) { try { list = groupSplitRows(grid, hd); } catch (e) { console.warn(e); list = null; } }
+    if (!list) list = grid.slice(start).map((row, i) => ({ row, src: start + i + 1 }));
+    for (const item of list) {
+      const row = item.row || [];
       let desc, qty, price, pct, total, note, ch;
       if (hd) {
         const c = hd.cols;
@@ -1571,14 +1665,15 @@ const Importer = (() => {
       pendText = '';
       // אחוז שנרשם בעמודת הכמות (למשל בנ"מ 15%)
       if (pct == null && qty != null && qty > 0 && qty <= 1 && price == null) { pct = qty; qty = null; }
-      out.push({ id: uid(), desc, qty, price, pct, total, note: note ? String(note).trim() : '', chapter, src: r + 1 });
+      out.push({ id: uid(), desc, qty, price, pct, total, note: note ? String(note).trim() : '', chapter, src: item.src });
     }
-    return { rows: out, header: hd };
+    return out;
   }
 
   function guessRows(rows, learned) {
     rows.forEach(r => {
       let k = guessKey(r.desc, learned);
+      if (/פיתוח/.test(r.chapter || '') && /פיתוח/.test(r.desc || '') && ITEM[k] && ITEM[k].ch === 'building' && k !== 'comm') k = 'devMisc';
       if (k === '__unmapped') {
         if (/פיתוח/.test(r.chapter)) k = 'devMisc';
         else if (/תוספות|נוספות|חריג/.test(r.chapter)) k = 'addMisc';
@@ -1618,6 +1713,7 @@ const Importer = (() => {
         const seen = new Set();
         const q = list.reduce((s, r) => {
           if (!r.qty) return s;
+          if (r.qty <= 1 || (r.price != null && r.price > 30000)) return s;   // שורת קומפלט / יחידות – לא שטח
           if (INC.test((r.chapter || '') + ' ' + (r.desc || ''))) return s;
           if (seen.has(r.qty)) return s;
           seen.add(r.qty); return s + r.qty;
@@ -2679,7 +2775,7 @@ function renderL2Tab(v, c, S) {
     </tr>`;
     if (open) r.sources.forEach(sr => {
       const bad = arithBad(sr.qty, sr.price, sr.total);
-      body += `<tr class="src-row"><td></td><td class="desc">${esc(sr.desc)}</td><td class="num">${fmtNum(sr.qty)}</td><td class="num">${sr.pct != null && sr.qty == null ? fmtPct(sr.pct) : fmtNum(sr.price)}</td><td class="num">${fmtNum(sr.total ?? (sr.qty != null && sr.price != null ? sr.qty * sr.price : null))}${bad ? ' ⚠' : ''}</td><td class="num">${sr.total != null ? fmtNum(sr.total * vat) : ''}</td><td class="num">${c.pm.price && sr.total != null ? fmtPct(sr.total / c.pm.price) : ''}</td><td class="bsep"></td><td colspan="2" class="small muted">שורה ${esc(sr.src)} במקור</td><td class="bsep"></td><td colspan="3"></td><td class="bsep"></td><td class="dec-cell">${decButtons('s' + sr.idx, sr.dec)}</td><td class="num apr-cell ${sr.apr < z(srcTotal(sr)) - 0.5 ? 'cut' : ''}">${aprCell('s' + sr.idx, sr.dec, sr.apr, srcTotal(sr))}</td><td><input class="cell note" data-path="reviewNotes.s${sr.idx}" value="${esc((v.reviewNotes || {})['s' + sr.idx] || '')}" placeholder="${sr.dec === 'no' || sr.dec === 'part' ? 'נימוק להחלטה' : ''}"></td></tr>`;
+      body += `<tr class="src-row"><td></td><td class="desc">${esc(sr.desc)}</td><td class="num">${fmtNum(sr.qty)}</td><td class="num">${sr.pct != null && sr.qty == null ? fmtPct(sr.pct) : fmtNum(sr.price)}</td><td class="num">${fmtNum(sr.total ?? (sr.qty != null && sr.price != null ? sr.qty * sr.price : null))}${bad ? ' ⚠' : ''}</td><td class="num">${sr.total != null ? fmtNum(sr.total * vat) : ''}</td><td class="num">${c.pm.price && sr.total != null ? fmtPct(sr.total / c.pm.price) : ''}</td><td class="bsep"></td><td colspan="2" class="small muted src-key"><select class="key-sel" data-reassign="${sr.idx}" title="שינוי שיוך השורה">${keyOptions(r.key)}</select><span>שורה ${esc(sr.src)} במקור</span></td><td class="bsep"></td><td colspan="3"></td><td class="bsep"></td><td class="dec-cell">${decButtons('s' + sr.idx, sr.dec)}</td><td class="num apr-cell ${sr.apr < z(srcTotal(sr)) - 0.5 ? 'cut' : ''}">${aprCell('s' + sr.idx, sr.dec, sr.apr, srcTotal(sr))}</td><td><input class="cell note" data-path="reviewNotes.s${sr.idx}" value="${esc((v.reviewNotes || {})['s' + sr.idx] || '')}" placeholder="${sr.dec === 'no' || sr.dec === 'part' ? 'נימוק להחלטה' : ''}"></td></tr>`;
     });
     const s = SUBTOTAL_AFTER[r.key];
     if (s) { body += sub(s[0], s[1]); if (s[2]) body += sub(s[2][0], s[2][1], 'major'); }
@@ -2784,8 +2880,8 @@ function renderSrcTab(v) {
   const fileBtn = v.sourceFile ? `<div class="pad"><button class="btn primary" id="srcV2">📄 פתח את קובץ המקור (${esc(v.sourceFile.name)})</button> <span class="muted small">${fmtNum(v.sourceFile.size / 1024)} KB${v.sourceFile.page ? ' · עמוד ' + v.sourceFile.page : ''}${v.sourceFile.sheet ? ' · גיליון ' + esc(v.sourceFile.sheet) : ''}</span></div>` : '';
   if (fileBtn && !info) return fileBtn;
   if (!info) return `<div class="pad"><p class="muted">גרסה זו הוקלדה ידנית.</p></div>`;
-  const rows = info.rows ? `<div class="table-wrap"><table class="grid"><thead><tr><th>שורה</th><th>פירוט מקורי</th><th class="num">כמות</th><th class="num">מחיר</th><th class="num">אחוז</th><th class="num">סה"כ</th><th>שויך ל</th></tr></thead><tbody>${info.rows.map(r => `<tr class="${r.key === '__ignore' ? 'ignored' : ''}"><td class="muted">${r.src}</td><td>${esc(r.desc)}</td><td class="num">${fmtNum(r.qty)}</td><td class="num">${fmtNum(r.price)}</td><td class="num">${fmtPct(r.pct)}</td><td class="num">${fmtNum(r.total)}</td><td>${esc(ITEM[r.key]?.label || { __ignore: 'התעלם', __total: 'סה"כ מוצהר', __unmapped: 'לא משויך' }[r.key] || '')}</td></tr>`).join('')}</tbody></table></div>` : '';
-  return `${fileBtn}<div class="pad"><p>קובץ: <b>${esc(info.file || '')}</b>${info.sheet ? ' · גיליון: ' + esc(info.sheet) : ''} · נקלט ${new Date(info.at).toLocaleString('he-IL')}</p></div>${rows}`;
+  const rows = info.rows ? `<div class="table-wrap"><table class="grid"><thead><tr><th>שורה</th><th>פירוט מקורי</th><th class="num">כמות</th><th class="num">מחיר</th><th class="num">אחוז</th><th class="num">סה"כ</th><th>שויך ל</th></tr></thead><tbody>${info.rows.map((r, i) => `<tr class="${r.key === '__ignore' ? 'ignored' : ''}"><td class="muted">${r.src}</td><td>${esc(r.desc)}</td><td class="num">${fmtNum(r.qty)}</td><td class="num">${fmtNum(r.price)}</td><td class="num">${fmtPct(r.pct)}</td><td class="num">${fmtNum(r.total)}</td><td>${v.level === 2 ? `<select class="key-sel" data-reassign="${i}" title="שינוי שיוך השורה – הסכומים יחושבו מחדש">${keyOptions(r.key)}</select>` : esc(ITEM[r.key]?.label || { __ignore: 'התעלם', __total: 'סה"כ מוצהר', __unmapped: 'לא משויך' }[r.key] || '')}</td></tr>`).join('')}</tbody></table></div>` : '';
+  return `${fileBtn}<div class="pad"><p>קובץ: <b>${esc(info.file || '')}</b>${info.sheet ? ' · גיליון: ' + esc(info.sheet) : ''} · נקלט ${new Date(info.at).toLocaleString('he-IL')}</p>${info.rows && v.level === 2 ? '<p class="muted small">אפשר לשנות את השיוך של כל שורה בעמודה "שויך ל". הסכומים, השטחים והבדיקות מחושבים מחדש, והשיוך נשמר במילון לייבוא הבא.</p>' : ''}</div>${rows}`;
 }
 
 function setPath(obj, path, val) {
@@ -2794,7 +2890,32 @@ function setPath(obj, path, val) {
   o[ks[ks.length - 1]] = val;
 }
 
+/* שינוי שיוך של שורת מקור אחרי הייבוא – הסעיף הישן והחדש מחושבים מחדש משורות המקור */
+function reassignRow(p, v, idx, key) {
+  const rows = v.importInfo && v.importInfo.rows; if (!rows || !rows[idx]) return;
+  const old = rows[idx].key; if (old === key) return;
+  rows[idx].key = key;
+  const tmp = Importer.rowsToVersion(rows.map(r => ({ ...r, chapter: r.chapter || '' })), '', v.source, {});
+  const touch = [old, key];
+  touch.forEach(k => {
+    if (k === '__total') { v.declaredTotal = tmp.declaredTotal; return; }
+    if (!ITEM[k]) return;
+    const t = tmp.items[k];
+    v.items[k] = { ...v.items[k], qty: t.qty, price: t.price, total: t.total, pct: t.pct, note: t.note || '' };
+    const f = ITEM[k].areaField;
+    if (ITEM[k].kind === 'area' && f && !['water', 'control'].includes(k) && ['demolition', 'basic', 'pilotis', 'balconies', 'sportsHall', 'development'].includes(f)) v.areas[f] = tmp.areas[f] ?? null;
+    if (v.original && v.original.items) v.original.items[k] = JSON.parse(JSON.stringify(v.items[k]));
+  });
+  if (v.approval) delete v.approval['s' + idx];
+  const S = Store.get().settings, d = normDesc(rows[idx].desc || '');
+  if (d && d !== '(ללא תיאור)' && !key.startsWith('__unmapped')) { S.learned = S.learned || {}; S.learned[d] = key; Store.save('settings'); }
+  Store.save(p.id);
+  toast(`השורה "${(rows[idx].desc || '').slice(0, 40)}" שויכה ל"${ITEM[key]?.label || { __ignore: 'התעלם', __total: 'סה"כ מוצהר', __unmapped: 'לא משויך' }[key]}"`);
+  rerenderKeep(p, v);
+}
+
 function bindTab(p, v) {
+  $$('#tabBody [data-reassign]').forEach(sel => sel.onchange = () => reassignRow(p, v, +sel.dataset.reassign, sel.value));
   $$('#tabBody [data-path]').forEach(el => {
     el.addEventListener('focus', () => { if (el.tagName === 'INPUT' && !el.dataset.pct && el.value) el.value = String(Importer.parseNum(el.value) ?? el.value); });
     el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
